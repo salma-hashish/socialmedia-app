@@ -1,18 +1,18 @@
-import React from "react";
+import React, { useContext, useState } from "react";
 import { Card, TextInput, Button } from "flowbite-react";
-import { HiUser, HiKey } from "react-icons/hi";
+import { HiUser, HiKey, HiEye } from "react-icons/hi";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import axios from "axios";
 import { loginSchema } from "../../auth/LoginSchema";
 import Swal from "sweetalert2";
 import { useNavigate } from "react-router-dom";
-import { useContext } from "react";
 import { AuthContext } from "../../context/Context";
 
 export default function Login() {
   const LoginNavigate = useNavigate();
   const { setToken } = useContext(AuthContext);
+  const [showPassword, setShowPassword] = useState(false);
   const { register, handleSubmit, formState } = useForm({
     mode: "onsubmit",
     reValidateMode: "onChange",
@@ -78,13 +78,23 @@ export default function Login() {
             </p>
           )}
 
-          <TextInput
-            type="password"
-            placeholder="Password"
-            icon={HiKey}
-            {...register("password")}
-            className="[&_input]:bg-gray-100 [&_input]:rounded-xl [&_input]:text-gray-600 [&_input]:placeholder-gray-400"
-          />
+          <div className="relative">
+            <TextInput
+              type={showPassword ? "text" : "password"}
+              placeholder="Password"
+              icon={HiKey}
+              {...register("password")}
+              className="[&_input]:bg-gray-100 [&_input]:rounded-xl [&_input]:text-gray-600 [&_input]:placeholder-gray-400 [&_input]:pr-10"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700 cursor-pointer"
+            >
+              <HiEye className="h-5 w-5" />
+            </button>
+          </div>
           {formState.errors.password && (
             <p className="text-red-500 text-sm mt-1">
               {formState.errors.password.message}

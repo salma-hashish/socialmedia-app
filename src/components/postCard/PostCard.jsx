@@ -2,6 +2,7 @@ import { Avatar, Dropdown, DropdownItem, Modal, ModalHeader, ModalBody, ModalFoo
 import {
   HiOutlineDotsHorizontal,
   HiOutlineThumbUp,
+  HiThumbUp,
   HiOutlineChatAlt,
   HiOutlineShare,
 } from "react-icons/hi";
@@ -36,15 +37,28 @@ export default function PostCard({ post }) {
   const currentUserId = userData?._id || userData?.id;
   const isOwner = Boolean(postUserId && currentUserId && postUserId === currentUserId);
   const isSaved =
-    Boolean(post.bookmarked) ||
-    Boolean(
-      savedPosts?.some((savedPost) => (savedPost._id || savedPost.id) === postId),
-    );
+      Boolean(post.bookmarked) ||
+      Boolean(
+          savedPosts?.some((savedPost) => (savedPost._id || savedPost.id) === postId),
+      );
+  const isLikedFromServer = Boolean(
+      post.isLiked ??
+      post.liked ??
+      (currentUserId &&
+          Array.isArray(post.likes) &&
+          post.likes.some((like) =>
+              typeof like === "string"
+                  ? like === currentUserId
+                  : (like?._id || like?.id) === currentUserId,
+          )),
+  );
+  const [likedOverride, setLikedOverride] = useState(null);
+  const isLiked = likedOverride ?? isLikedFromServer;
   const queryClient = useQueryClient();
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [comments, setComments] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
-  
+
   // Edit State
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editBody, setEditBody] = useState(body || "");
@@ -52,9 +66,9 @@ export default function PostCard({ post }) {
   const [editPreview, setEditPreview] = useState(null);
 
   const resultDate = formatDistance(
-    subDays(new Date(createdAt), 0),
-    new Date(),
-    { addSuffix: true },
+      subDays(new Date(createdAt), 0),
+      new Date(),
+      { addSuffix: true },
   );
 
   async function displayComments() {
@@ -62,8 +76,8 @@ export default function PostCard({ post }) {
     setIsLoading(true);
     try {
       const { data } = await axios.get(
-        `https://route-posts.routemisr.com/posts/${postId}/comments`,
-        headersObjData(),
+          `https://route-posts.routemisr.com/posts/${postId}/comments`,
+          headersObjData(),
       );
       setComments(data?.data?.comments ?? []);
     } catch (error) {
@@ -73,7 +87,6 @@ export default function PostCard({ post }) {
       setIsLoading(false);
     }
   }
-
 
   const { mutate: deletePostMutate } = useMutation({
     mutationFn: deletePost,
@@ -90,28 +103,47 @@ export default function PostCard({ post }) {
     },
   });
 
-  const { mutate: likeMutate } = useMutation({
+  const { mutate: likeMutate, isPending: isLiking } = useMutation({
     mutationFn: async () => {
       return await axios.put(
-        `https://route-posts.routemisr.com/posts/${postId}/like`,
-        {},
-        headersObjData(),
+          `https://route-posts.routemisr.com/posts/${postId}/like`,
+          {},
+          headersObjData(),
       );
     },
-    onSuccess: () => {
+    onMutate: () => {
+      const previousLiked = isLiked;
+      setLikedOverride(!previousLiked);
+      return { previousLiked };
+    },
+    onSuccess: (response) => {
+      const serverLiked =
+          response?.data?.data?.liked ??
+          response?.data?.liked ??
+          response?.data?.data?.isLiked ??
+          response?.data?.isLiked;
+      if (typeof serverLiked === "boolean") {
+        setLikedOverride(serverLiked);
+      }
       queryClient.invalidateQueries({ queryKey: ["allPosts"] });
       queryClient.invalidateQueries({ queryKey: ["userPosts"] });
       queryClient.invalidateQueries({ queryKey: ["savedPosts"] });
+      queryClient.invalidateQueries({ queryKey: ["postDetails", postId] });
       toast.success("Post like toggled.");
+    },
+    onError: (err, _variables, context) => {
+      setLikedOverride(context?.previousLiked ?? null);
+      toast.error("Failed to toggle like.");
+      console.error(err);
     },
   });
 
   const { mutate: bookmarkMutate } = useMutation({
     mutationFn: async () => {
       return await axios.put(
-        `https://route-posts.routemisr.com/posts/${postId}/bookmark`,
-        {},
-        headersObjData(),
+          `https://route-posts.routemisr.com/posts/${postId}/bookmark`,
+          {},
+          headersObjData(),
       );
     },
     onSuccess: () => {
@@ -138,9 +170,9 @@ export default function PostCard({ post }) {
         formData.append("image", editImage);
       }
       return await axios.put(
-        `https://route-posts.routemisr.com/posts/${postId}`,
-        formData,
-        headersObjData(),
+          `https://route-posts.routemisr.com/posts/${postId}`,
+          formData,
+          headersObjData(),
       );
     },
     onSuccess: () => {
@@ -159,8 +191,8 @@ export default function PostCard({ post }) {
 
   async function deletePost() {
     return await axios.delete(
-      `https://route-posts.routemisr.com/posts/${postId}`,
-      headersObjData(),
+        `https://route-posts.routemisr.com/posts/${postId}`,
+        headersObjData(),
     );
   }
 
@@ -201,6 +233,7 @@ export default function PostCard({ post }) {
   }
 
   function handleLike() {
+    if (isLiking) return;
     likeMutate();
   }
 
@@ -209,140 +242,152 @@ export default function PostCard({ post }) {
   }
 
   return (
-    <div className="max-w-2xl bg-white rounded-xl shadow-sm border border-gray-100 m-4">
-      {/* Header */}
-      <div className="flex items-center justify-between p-4">
-        <div className="flex gap-3 items-center">
-          <Avatar img={photo} rounded />
-          <div>
-            <p className="font-semibold text-gray-900">{name}</p>
-            <p className="text-sm text-gray-500">
-              @{username} . {resultDate} . {privacy}
-            </p>
+      <div className="max-w-2xl bg-white rounded-xl shadow-sm border border-gray-100 m-4">
+        {/* Header */}
+        <div className="flex items-center justify-between p-4">
+          <div className="flex gap-3 items-center">
+            <Avatar img={photo} rounded />
+            <div>
+              <p className="font-semibold text-gray-900">{name}</p>
+              <p className="text-sm text-gray-500">
+                @{username} . {resultDate} . {privacy}
+              </p>
+            </div>
           </div>
+
+          <Dropdown
+              label=""
+              dismissOnClick={true}
+              renderTrigger={() => (
+                  <HiOutlineDotsHorizontal
+                      size={22}
+                      className="text-gray-500 cursor-pointer hover:text-gray-700"
+                  />
+              )}
+              inline
+          >
+            <DropdownItem onClick={handleBookmark} className="flex items-center gap-2">
+              {isSaved ? <FaBookmark className="text-blue-600" /> : <CiBookmark />}
+              {isSaved ? "Unsave post" : "Save post"}
+            </DropdownItem>
+            {isOwner && (
+                <>
+                  <DropdownItem onClick={editPost} className="flex items-center gap-2">
+                    <CiEdit /> Edit post
+                  </DropdownItem>
+                  <DropdownItem onClick={deletePostMutate} className="flex items-center gap-2">
+                    <CiTrash /> Delete post
+                  </DropdownItem>
+                </>
+            )}
+          </Dropdown>
         </div>
 
-        <Dropdown
-          label=""
-          dismissOnClick={true}
-          renderTrigger={() => (
-            <HiOutlineDotsHorizontal
-              size={22}
-              className="text-gray-500 cursor-pointer hover:text-gray-700"
-            />
-          )}
-          inline
-        >
-          <DropdownItem onClick={handleBookmark} className="flex items-center gap-2">
-            {isSaved ? <FaBookmark className="text-blue-600" /> : <CiBookmark />}
-            {isSaved ? "Unsave post" : "Save post"}
-          </DropdownItem>
-          {isOwner && (
-            <>
-              <DropdownItem onClick={editPost} className="flex items-center gap-2">
-                <CiEdit /> Edit post
-              </DropdownItem>
-              <DropdownItem onClick={deletePostMutate} className="flex items-center gap-2">
-                <CiTrash /> Delete post
-              </DropdownItem>
-            </>
-          )}
-        </Dropdown>
-      </div>
+        {/* Text */}
+        {body && <p className="px-4 pb-3 text-gray-700">{body}</p>}
 
-      {/* Text */}
-      {body && <p className="px-4 pb-3 text-gray-700">{body}</p>}
+        {/* Image */}
+        {image && <img src={image} alt="post" className="w-full object-cover" />}
 
-      {/* Image */}
-      {image && <img src={image} alt="post" className="w-full object-cover" />}
-
-      {/* Stats */}
-      <div className="flex justify-between text-sm text-gray-500 px-4 py-2 border-t border-t-gray-300">
-        <span>👍 {likesCount} likes</span>
-        <span>
+        {/* Stats */}
+        <div className="flex justify-between text-sm text-gray-500 px-4 py-2 border-t border-t-gray-300">
+          <span>👍 {likesCount} likes</span>
+          <span>
           {commentsCount} comments · {sharesCount} shares .{" "}
-          <Link to={`/details/${id}`} className="text-blue-500 hover:underline">
+            <Link to={`/details/${id}`} className="text-blue-500 hover:underline">
             View Details
           </Link>
         </span>
-      </div>
+        </div>
 
-      {/* Actions */}
-      <div className="grid grid-cols-3 border-t border-t-gray-300 text-gray-600">
-        <button onClick={handleLike} className="flex items-center justify-center gap-2 py-2 hover:bg-gray-100 transition cursor-pointer">
-          <HiOutlineThumbUp size={20} />
-          Like
-        </button>
+        {/* Actions */}
+        <div className="grid grid-cols-3 border-t border-t-gray-300 text-gray-600">
+          <button
+              type="button"
+              onClick={handleLike}
+              aria-pressed={isLiked}
+              style={isLiked ? { color: "#2563eb" } : undefined}
+              className={`flex items-center justify-center gap-2 py-2 hover:bg-gray-100 transition cursor-pointer ${
+                  isLiked ? "!text-blue-600 font-semibold" : "text-gray-600"
+              }`}
+          >
+            {isLiked ? (
+                <HiThumbUp size={20} className="text-blue-600 fill-blue-600" />
+            ) : (
+                <HiOutlineThumbUp size={20} />
+            )}
+            Like
+          </button>
 
-        <button onClick={displayComments} className="flex items-center justify-center gap-2 py-2 hover:bg-gray-100 transition cursor-pointer">
-          <HiOutlineChatAlt size={20} />
-          Comment
-        </button>
+          <button onClick={displayComments} className="flex items-center justify-center gap-2 py-2 hover:bg-gray-100 transition cursor-pointer">
+            <HiOutlineChatAlt size={20} />
+            Comment
+          </button>
 
-        <button className="flex items-center justify-center gap-2 py-2 hover:bg-gray-100 transition cursor-pointer">
-          <HiOutlineShare size={20} />
-          Share
-        </button>
-      </div>
+          <button className="flex items-center justify-center gap-2 py-2 hover:bg-gray-100 transition cursor-pointer">
+            <HiOutlineShare size={20} />
+            Share
+          </button>
+        </div>
 
-      {/* Edit Post Modal */}
-      <Modal show={isEditModalOpen} onClose={closeEditModal}>
-        <ModalHeader>Edit Post</ModalHeader>
-        <form onSubmit={handleUpdatePost}>
-          <ModalBody>
-            <div className="space-y-4">
-              <div>
-                <Label htmlFor={`edit-body-${postId}`} className="mb-2 block">
-                  Post Body
-                </Label>
-                <Textarea
-                  id={`edit-body-${postId}`}
-                  value={editBody}
-                  onChange={(e) => setEditBody(e.target.value)}
-                  placeholder="Update your post..."
-                  rows={4}
-                />
-              </div>
-              <div>
-                <Label htmlFor={`edit-image-${postId}`} className="mb-2 block">
-                  Change Image (Optional)
-                </Label>
-                <FileInput
-                  id={`edit-image-${postId}`}
-                  accept="image/*"
-                  onChange={handleEditImageChange}
-                />
-              </div>
-              {editPreview && (
-                <div className="overflow-hidden rounded-lg border border-gray-200">
-                  <img
-                    src={editPreview}
-                    alt="Post preview"
-                    className="max-h-64 w-full object-cover"
+        {/* Edit Post Modal */}
+        <Modal show={isEditModalOpen} onClose={closeEditModal}>
+          <ModalHeader>Edit Post</ModalHeader>
+          <form onSubmit={handleUpdatePost}>
+            <ModalBody>
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor={`edit-body-${postId}`} className="mb-2 block">
+                    Post Body
+                  </Label>
+                  <Textarea
+                      id={`edit-body-${postId}`}
+                      value={editBody}
+                      onChange={(e) => setEditBody(e.target.value)}
+                      placeholder="Update your post..."
+                      rows={4}
                   />
                 </div>
-              )}
-            </div>
-          </ModalBody>
-          <ModalFooter>
-            <Button type="submit" disabled={isUpdating}>
-              {isUpdating ? "Updating..." : "Save Changes"}
-            </Button>
-            <Button type="button" color="gray" onClick={closeEditModal} disabled={isUpdating}>
-              Cancel
-            </Button>
-          </ModalFooter>
-        </form>
-      </Modal>
+                <div>
+                  <Label htmlFor={`edit-image-${postId}`} className="mb-2 block">
+                    Change Image (Optional)
+                  </Label>
+                  <FileInput
+                      id={`edit-image-${postId}`}
+                      accept="image/*"
+                      onChange={handleEditImageChange}
+                  />
+                </div>
+                {editPreview && (
+                    <div className="overflow-hidden rounded-lg border border-gray-200">
+                      <img
+                          src={editPreview}
+                          alt="Post preview"
+                          className="max-h-64 w-full object-cover"
+                      />
+                    </div>
+                )}
+              </div>
+            </ModalBody>
+            <ModalFooter>
+              <Button type="submit" disabled={isUpdating}>
+                {isUpdating ? "Updating..." : "Save Changes"}
+              </Button>
+              <Button type="button" color="gray" onClick={closeEditModal} disabled={isUpdating}>
+                Cancel
+              </Button>
+            </ModalFooter>
+          </form>
+        </Modal>
 
-      <CommentsWrapper 
-        isOpen={isDrawerOpen} 
-        setIsOpen={setIsDrawerOpen} 
-        comments={comments} 
-        loading={isLoading} 
-        postId={postId}
-        refreshComments={displayComments}
-      />
-    </div>
+        <CommentsWrapper
+            isOpen={isDrawerOpen}
+            setIsOpen={setIsDrawerOpen}
+            comments={comments}
+            loading={isLoading}
+            postId={postId}
+            refreshComments={displayComments}
+        />
+      </div>
   );
 }

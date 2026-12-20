@@ -1,6 +1,12 @@
-import React from "react";
+import React, { useState } from "react";
 import { Card, TextInput, Select, Button } from "flowbite-react";
-import { HiUser, HiAtSymbol, HiCalendar, HiKey } from "react-icons/hi";
+import {
+  HiUser,
+  HiAtSymbol,
+  HiCalendar,
+  HiKey,
+  HiEye,
+} from "react-icons/hi";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import axios from "axios";
@@ -10,6 +16,8 @@ import { useNavigate } from "react-router-dom";
 
 export default function Register() {
   const RegisterNavigate = useNavigate();
+  const [showPassword, setShowPassword] = useState(false);
+  const [showRePassword, setShowRePassword] = useState(false);
   const { register, handleSubmit, formState } = useForm({
     mode: "onsubmit",
     reValidateMode: "onChange",
@@ -126,26 +134,46 @@ export default function Register() {
             </p>
           )}
 
-          <TextInput
-            type="password"
-            placeholder="Password"
-            icon={HiKey}
-            {...register("password")}
-            className="[&_input]:bg-gray-100 [&_input]:rounded-xl [&_input]:text-gray-600 [&_input]:placeholder-gray-400"
-          />
+          <div className="relative">
+            <TextInput
+              type={showPassword ? "text" : "password"}
+              placeholder="Password"
+              icon={HiKey}
+              {...register("password")}
+              className="[&_input]:bg-gray-100 [&_input]:rounded-xl [&_input]:text-gray-600 [&_input]:placeholder-gray-400 [&_input]:pr-10"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700 cursor-pointer"
+            >
+              <HiEye className="h-5 w-5" />
+            </button>
+          </div>
           {formState.errors.password && (
             <p className="text-red-500 text-sm mt-1">
               {formState.errors.password.message}
             </p>
           )}
 
-          <TextInput
-            type="password"
-            placeholder="Confirm password"
-            icon={HiKey}
-            {...register("rePassword")}
-            className="[&_input]:bg-gray-100 [&_input]:rounded-xl [&_input]:text-gray-600 [&_input]:placeholder-gray-400"
-          />
+          <div className="relative">
+            <TextInput
+              type={showRePassword ? "text" : "password"}
+              placeholder="Confirm password"
+              icon={HiKey}
+              {...register("rePassword")}
+              className="[&_input]:bg-gray-100 [&_input]:rounded-xl [&_input]:text-gray-600 [&_input]:placeholder-gray-400 [&_input]:pr-10"
+            />
+            <button
+              type="button"
+              onClick={() => setShowRePassword((prev) => !prev)}
+              aria-label={showRePassword ? "Hide password" : "Show password"}
+              className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700 cursor-pointer"
+            >
+              <HiEye className="h-5 w-5" />
+            </button>
+          </div>
           {formState.errors.rePassword && (
             <p className="text-red-500 text-sm mt-1">
               {formState.errors.rePassword.message}

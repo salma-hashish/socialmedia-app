@@ -9,6 +9,7 @@ import {
   Spinner,
 } from "flowbite-react";
 import { useContext, useState } from "react";
+import { HiEye } from "react-icons/hi";
 import { useMutation } from "@tanstack/react-query";
 import axios from "axios";
 import { headersObjData } from "../../helpers/HeadersObj";
@@ -19,10 +20,14 @@ export function ChangePasswordModal({ show, onClose }) {
   const { setToken } = useContext(AuthContext);
   const [password, setPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
 
   function handleClose() {
     setPassword("");
     setNewPassword("");
+    setShowPassword(false);
+    setShowNewPassword(false);
     onClose();
   }
 
@@ -72,27 +77,51 @@ export function ChangePasswordModal({ show, onClose }) {
               <Label htmlFor="current-password" className="mb-2 block">
                 Current Password
               </Label>
-              <TextInput
-                id="current-password"
-                type="password"
-                placeholder="Enter current password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
+              <div className="relative">
+                <TextInput
+                  id="current-password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Enter current password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="[&_input]:pr-10"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 cursor-pointer"
+                >
+                  <HiEye className="h-5 w-5" />
+                </button>
+              </div>
             </div>
             <div>
               <Label htmlFor="new-password" className="mb-2 block">
                 New Password
               </Label>
-              <TextInput
-                id="new-password"
-                type="password"
-                placeholder="Enter new password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                required
-              />
+              <div className="relative">
+                <TextInput
+                  id="new-password"
+                  type={showNewPassword ? "text" : "password"}
+                  placeholder="Enter new password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="[&_input]:pr-10"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword((prev) => !prev)}
+                  aria-label={
+                    showNewPassword ? "Hide password" : "Show password"
+                  }
+                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 cursor-pointer"
+                >
+                  <HiEye className="h-5 w-5" />
+                </button>
+              </div>
             </div>
           </div>
         </ModalBody>
